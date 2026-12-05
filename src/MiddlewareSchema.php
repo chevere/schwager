@@ -19,12 +19,15 @@ use Chevere\Http\Interfaces\ResponseInterface;
 use Chevere\Schwager\Interfaces\SchemaInterface;
 use ReflectionAttribute;
 use ReflectionClass;
+use SensitiveParameter;
 use function Chevere\Http\requestAttribute;
 use function Chevere\Http\responseAttribute;
 use function Chevere\Parameter\getType as getParameterType;
 
 final class MiddlewareSchema implements SchemaInterface
 {
+    public const REDACTED = '<redacted>';
+
     /**
      * @var array<string, mixed>
      */
@@ -44,11 +47,15 @@ final class MiddlewareSchema implements SchemaInterface
     {
         $name = $middleware->__toString();
         $context = shortName($name);
+        $reflection = new ReflectionClass($name);
+        $sensitive = $this->sensitiveParameters($reflection);
         $arguments = [];
         foreach ($middleware->arguments() as $key => $value) {
-            $value = is_scalar($value)
-                ? (string) $value
-                : getParameterType($value);
+            $value = match (true) {
+                isset($sensitive[$key]) => self::REDACTED,
+                is_scalar($value) => (string) $value,
+                default => getParameterType($value),
+            };
             $arguments[] = <<<PLAIN
             {$key}:{$value}
             PLAIN;
@@ -56,7 +63,6 @@ final class MiddlewareSchema implements SchemaInterface
         if ($arguments !== []) {
             $context = "{$context} " . implode(', ', $arguments);
         }
-        $reflection = new ReflectionClass($name);
         $requestHeaders = [];
         if ($this->hasAttribute($reflection, RequestInterface::class)) {
             $request = requestAttribute($name);
@@ -124,5 +130,28 @@ final class MiddlewareSchema implements SchemaInterface
         $attributes = $reflection->getAttributes($attribute, ReflectionAttribute::IS_INSTANCEOF);
 
         return $attributes !== [];
+    }
+
+    /**
+     * Names of `setUp` parameters flagged with `#[\SensitiveParameter]`.
+     * Matched by name (no `IS_INSTANCEOF`) so it works on PHP < 8.2,
+     * where the attribute class doesn't exist.
+     *
+     * @param ReflectionClass<object> $reflection
+     * @return array<string, true>
+     */
+    private function sensitiveParameters(ReflectionClass $reflection): array
+    {
+        if (! $reflection->hasMethod('setUp')) {
+            return [];
+        }
+        $sensitive = [];
+        foreach ($reflection->getMethod('setUp')->getParameters() as $parameter) {
+            if ($parameter->getAttributes(SensitiveParameter::class) !== []) {
+                $sensitive[$parameter->getName()] = true;
+            }
+        }
+
+        return $sensitive;
     }
 }

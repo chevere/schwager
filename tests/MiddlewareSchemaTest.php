@@ -16,6 +16,7 @@ namespace Chevere\Tests;
 use Chevere\Http\MiddlewareName;
 use Chevere\Schwager\MiddlewareSchema;
 use Chevere\Tests\src\MiddlewareOne;
+use Chevere\Tests\src\MiddlewareSensitive;
 use PHPUnit\Framework\TestCase;
 
 final class MiddlewareSchemaTest extends TestCase
@@ -37,5 +38,29 @@ final class MiddlewareSchemaTest extends TestCase
                 ],
             ],
         ], $schema->toArray());
+    }
+
+    public function testSensitiveParameterRedacted(): void
+    {
+        $name = new MiddlewareName(
+            MiddlewareSensitive::class,
+            secret: 'top-secret',
+            realm: 'tenants',
+        );
+        $schema = new MiddlewareSchema($name);
+        $this->assertSame([
+            403 => [
+                [
+                    'context' => 'MiddlewareSensitive secret:'
+                        . MiddlewareSchema::REDACTED
+                        . ', realm:tenants',
+                    'headers' => [],
+                ],
+            ],
+        ], $schema->responses());
+        $this->assertStringNotContainsString(
+            'top-secret',
+            json_encode($schema->toArray(), JSON_THROW_ON_ERROR)
+        );
     }
 }
