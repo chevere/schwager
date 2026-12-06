@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Chevere\Schwager;
 
+use Chevere\Parameter\Interfaces\NullParameterInterface;
 use Chevere\Parameter\Interfaces\ParametersInterface;
 use Chevere\Router\Interfaces\EndpointInterface;
 use Chevere\Schwager\Interfaces\SchemaInterface;
@@ -55,9 +56,12 @@ final class EndpointSchema implements SchemaInterface
             'context' => shortName($controller),
         ]);
         foreach ($statuses as $code => $array) {
-            if ($response && $code === $response->status()->code(0)) {
+            if ($response && $code === $response->status()->code(0) && $code !== 204) {
                 $array['headers'] = $response->headers()->toLines();
-                $array['body'] = $controller::reflection()->return()->schema();
+                $return = $controller::reflection()->return();
+                if (! $return instanceof NullParameterInterface) {
+                    $array['body'] = $return->schema();
+                }
             }
             $this->responses[$code][] = $array;
         }

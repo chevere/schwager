@@ -13,11 +13,15 @@ declare(strict_types=1);
 
 namespace Chevere\Tests;
 
+use Chevere\Http\Methods\DeleteMethod;
 use Chevere\Http\Methods\GetMethod;
+use Chevere\Http\Methods\PostMethod;
 use Chevere\Router\Endpoint;
 use Chevere\Schwager\EndpointSchema;
+use Chevere\Tests\src\DeleteController;
 use Chevere\Tests\src\GetController;
 use Chevere\Tests\src\MiddlewareOne;
+use Chevere\Tests\src\VoidController;
 use PHPUnit\Framework\TestCase;
 use function Chevere\Http\responseAttribute;
 use function Chevere\Router\headless;
@@ -70,5 +74,41 @@ final class EndpointSchemaTest extends TestCase
             ],
             'responses' => $responses,
         ], $schema->toArray());
+    }
+
+    public function testNoContentOmitsHeadersAndBody(): void
+    {
+        $bind = headless(DeleteController::class);
+        $endpoint = new Endpoint(new DeleteMethod(), $bind);
+        $schema = new EndpointSchema($endpoint);
+        $this->assertSame([
+            204 => [
+                [
+                    'context' => 'DeleteController',
+                ],
+            ],
+            404 => [
+                [
+                    'context' => 'DeleteController',
+                ],
+            ],
+        ], $schema->toArray()['responses']);
+    }
+
+    public function testVoidReturnOmitsBody(): void
+    {
+        $bind = headless(VoidController::class);
+        $endpoint = new Endpoint(new PostMethod(), $bind);
+        $schema = new EndpointSchema($endpoint);
+        $this->assertSame([
+            202 => [
+                [
+                    'context' => 'VoidController',
+                    'headers' => [
+                        'foo: bar',
+                    ],
+                ],
+            ],
+        ], $schema->toArray()['responses']);
     }
 }
