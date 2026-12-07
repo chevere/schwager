@@ -16,9 +16,11 @@ namespace Chevere\Tests;
 use Chevere\Http\Methods\GetMethod;
 use Chevere\Router\Endpoint;
 use Chevere\Schwager\DocumentSchema;
+use Chevere\Schwager\SecuritySchemeSchema;
 use Chevere\Schwager\ServerSchema;
 use Chevere\Schwager\Spec;
 use Chevere\Tests\src\GetController;
+use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 use function Chevere\Router\headless;
 use function Chevere\Router\route;
@@ -60,5 +62,52 @@ final class SpecTest extends TestCase
             ['/customer/{id}/{name}', '/user/{id}/{name}'],
             array_keys($array['paths'])
         );
+    }
+
+    public function testWithSecurityScheme(): void
+    {
+        $route = route('/user/{id}/{name}')
+            ->withEndpoint(
+                new Endpoint(
+                    new GetMethod(),
+                    headless(GetController::class)
+                )
+            );
+        $spec = new Spec(
+            router(routes($route)),
+            new DocumentSchema(),
+            new ServerSchema('testServerUrl', 'test'),
+        );
+        $this->assertSame([], $spec->securitySchemes());
+        $this->assertArrayNotHasKey('securitySchemes', $spec->toArray());
+        $apiKey = new SecuritySchemeSchema(type: 'apiKey', name: 'X-API-Key', in: 'header');
+        $with = $spec->withSecurityScheme('apiKey', $apiKey);
+        $this->assertNotSame($spec, $with);
+        $this->assertSame([], $spec->securitySchemes());
+        $this->assertSame([
+            'apiKey' => $apiKey,
+        ], $with->securitySchemes());
+        $array = $with->toArray();
+        $this->assertSame([
+            'apiKey' => $apiKey->toArray(),
+        ], $array['securitySchemes']);
+        $this->assertSame(
+            ['api', 'name', 'version', 'servers', 'securitySchemes', 'paths'],
+            array_keys($array)
+        );
+    }
+
+    public function testWithSecuritySchemeEmptyId(): void
+    {
+        $route = route('/user/{id}/{name}')
+            ->withEndpoint(
+                new Endpoint(
+                    new GetMethod(),
+                    headless(GetController::class)
+                )
+            );
+        $spec = new Spec(router(routes($route)), new DocumentSchema());
+        $this->expectException(InvalidArgumentException::class);
+        $spec->withSecurityScheme('', new SecuritySchemeSchema('mutualTLS'));
     }
 }
