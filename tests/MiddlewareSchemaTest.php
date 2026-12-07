@@ -15,8 +15,10 @@ namespace Chevere\Tests;
 
 use Chevere\Http\MiddlewareName;
 use Chevere\Schwager\MiddlewareSchema;
+use Chevere\Tests\src\MiddlewareEnum;
 use Chevere\Tests\src\MiddlewareOne;
 use Chevere\Tests\src\MiddlewareSensitive;
+use Chevere\Tests\src\Role;
 use PHPUnit\Framework\TestCase;
 
 final class MiddlewareSchemaTest extends TestCase
@@ -38,6 +40,20 @@ final class MiddlewareSchemaTest extends TestCase
                 ],
             ],
         ], $schema->toArray());
+    }
+
+    public function testEnumArgument(): void
+    {
+        $name = new MiddlewareName(
+            MiddlewareEnum::class,
+            Role::Admin,
+            Role::Manager,
+        );
+        $schema = new MiddlewareSchema($name);
+        $this->assertSame(
+            'MiddlewareEnum 0:Role::Admin, 1:Role::Manager',
+            $schema->responses()[403][0]['context']
+        );
     }
 
     public function testSensitiveParameterRedacted(): void

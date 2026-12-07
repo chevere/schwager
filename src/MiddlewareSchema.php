@@ -20,6 +20,7 @@ use Chevere\Schwager\Interfaces\SchemaInterface;
 use ReflectionAttribute;
 use ReflectionClass;
 use SensitiveParameter;
+use UnitEnum;
 use function Chevere\Http\requestAttribute;
 use function Chevere\Http\responseAttribute;
 use function Chevere\Parameter\getType as getParameterType;
@@ -53,6 +54,7 @@ final class MiddlewareSchema implements SchemaInterface
         foreach ($middleware->arguments() as $key => $value) {
             $value = match (true) {
                 isset($sensitive[$key]) => self::REDACTED,
+                $value instanceof UnitEnum => shortName($value::class) . '::' . $value->name,
                 is_scalar($value) => (string) $value,
                 default => getParameterType($value),
             };
