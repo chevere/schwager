@@ -71,6 +71,7 @@ final class EndpointSchemaTest extends TestCase
                     ] + $time,
                 ],
                 'body' => $controllerString::acceptBody()->schema(),
+                'files' => $controllerString::acceptFiles()->schema(),
             ],
             'responses' => $responses,
         ], $schema->toArray());

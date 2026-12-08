@@ -78,6 +78,7 @@ final class EndpointSchema implements SchemaInterface
                     $controller::acceptQuery()->parameters()
                 ),
                 'body' => $controller::acceptBody()->schema(),
+                'files' => $controller::acceptFiles()->schema(),
             ],
             'responses' => $this->responses,
         ];
